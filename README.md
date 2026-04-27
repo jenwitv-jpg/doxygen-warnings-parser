@@ -1,41 +1,38 @@
 # Doxygen warnings log parser
 
-A small Python script that turns a doxygen warnings log into a CSV that's
-easy to load in a spreadsheet or feed into a dashboard.
+A small Python script to convert a doxygen warnings log into a CSV file.
 
-It only depends on the Python standard library (`re`, `csv`, `argparse`).
-There is no `requirements.txt` for runtime - just Python 3.8+.
+It uses only the Python standard library (`re`, `csv`, `argparse`, `os`).
+There is no `requirements.txt` for runtime. Python 3.8 or newer is enough.
 
 ## Usage
 
 ```bash
-python parser.py <warnings.log> [-o output.csv]
+python parser.py warnings.log -o output.csv
 ```
 
-If `-o` is omitted the result is written to `warnings.csv` in the current
-directory.
+If `-o` is not used, the result is saved to `warnings.csv`.
 
-The output CSV has three columns:
+The output CSV has 3 columns:
 
-| Column  | Source                              |
+| Column  | What it is                          |
 |---------|-------------------------------------|
-| Line    | line number reported by doxygen     |
-| File    | path of the source file             |
+| Line    | line number from doxygen            |
+| File    | source file path                    |
 | Message | the warning text                    |
 
-## How it parses
+## How it works
 
-Doxygen prints each warning as a single line:
+Doxygen prints each warning as one line:
 
 ```
-<file>:<line>: warning: <message>
+file:line: warning: message
 ```
 
-The script matches that shape with a regex; anything that does not
-match - blank lines, banners, multi-line continuation text, doxygen-level
-messages with no file - is skipped.
+The script uses a regex to match this format. Lines that do not match
+(empty lines, banners, general messages without a file) are skipped.
 
-## Running the tests
+## Run the tests
 
 ```bash
 pip install -r requirements-dev.txt

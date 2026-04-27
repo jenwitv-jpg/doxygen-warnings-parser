@@ -1,82 +1,64 @@
-"""Parse a doxygen warnings log into CSV.
+"""
+Parse doxygen warnings log to CSV.
 
-Doxygen prints each warning as a single line in the form
+Doxygen prints warnings in this format:
+    file:line: warning: message
 
-    <file>:<line>: warning: <message>
-
-(some configurations also emit `error:` instead of `warning:`).
-Anything that does not match that shape - blank lines, banners,
-multi-line continuation text - is treated as noise and skipped.
+This script reads the log and outputs a CSV with 3 columns:
+Line, File, Message.
 
 Usage:
-    python parser.py <warnings.log> [-o output.csv]
+    python parser.py warnings.log -o output.csv
 """
-
-from __future__ import annotations
 
 import argparse
 import csv
+import os
 import re
 import sys
-from pathlib import Path
-from typing import Iterable, Iterator, Tuple
-
-# colon is the separator doxygen uses between file, line and message.
-# capture the three parts; tolerate whitespace around the marker so we match
-# both "warning:" and " warning :".
-WARNING_RE = re.compile(
-    r"^(?P<file>.+?):(?P<line>\d+):\s*(?:warning|error)\s*:\s*(?P<message>.*)$"
-)
-
-CSV_HEADER = ("Line", "File", "Message")
-
-Row = Tuple[str, str, str]
 
 
-def parse_warnings(log_path: Path) -> Iterator[Row]:
-    """Yield (line, file, message) tuples for each standard warning line."""
-    with log_path.open("r", encoding="utf-8", errors="replace") as fh:
-        for raw in fh:
-            m = WARNING_RE.match(raw.rstrip("\r\n"))
-            if m is None:
-                continue
-            yield m.group("line"), m.group("file"), m.group("message").strip()
+# regex for one warning line: file:line: warning: message
+# also accept "error:" instead of "warning:"
+WARNING_RE = re.compile(r'^(.+?):(\d+):\s*(?:warning|error)\s*:\s*(.*)$')
 
 
-def write_csv(rows: Iterable[Row], output_path: Path) -> int:
-    """Write rows to CSV. Returns the number of data rows written."""
-    count = 0
-    with output_path.open("w", newline="", encoding="utf-8") as fh:
-        writer = csv.writer(fh)
-        writer.writerow(CSV_HEADER)
+def parse_log(log_path):
+    rows = []
+    with open(log_path, 'r', encoding='utf-8', errors='replace') as f:
+        for line in f:
+            m = WARNING_RE.match(line.rstrip())
+            if m:
+                file_name = m.group(1)
+                line_no = m.group(2)
+                message = m.group(3).strip()
+                rows.append([line_no, file_name, message])
+    return rows
+
+
+def write_csv(rows, output_path):
+    with open(output_path, 'w', newline='', encoding='utf-8') as f:
+        writer = csv.writer(f)
+        writer.writerow(['Line', 'File', 'Message'])
         for row in rows:
             writer.writerow(row)
-            count += 1
-    return count
 
 
-def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(
-        description="Parse a doxygen warnings log file into CSV "
-        "(columns: Line, File, Message).",
-    )
-    p.add_argument("log", type=Path, help="doxygen warnings log file to read")
-    p.add_argument(
-        "-o", "--output",
-        type=Path,
-        default=Path("warnings.csv"),
-        help="output CSV path (default: warnings.csv)",
-    )
-    args = p.parse_args(argv)
+def main():
+    p = argparse.ArgumentParser(description='parse doxygen warnings to CSV')
+    p.add_argument('log', help='doxygen warnings log file')
+    p.add_argument('-o', '--output', default='warnings.csv',
+                   help='output CSV file (default: warnings.csv)')
+    args = p.parse_args()
 
-    if not args.log.is_file():
-        print(f"error: log file not found: {args.log}", file=sys.stderr)
-        return 1
+    if not os.path.isfile(args.log):
+        print('error: log file not found:', args.log)
+        sys.exit(1)
 
-    n = write_csv(parse_warnings(args.log), args.output)
-    print(f"parsed {n} warning(s) -> {args.output}")
-    return 0
+    rows = parse_log(args.log)
+    write_csv(rows, args.output)
+    print('parsed', len(rows), 'warnings ->', args.output)
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+if __name__ == '__main__':
+    main()
